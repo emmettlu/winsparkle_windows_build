@@ -1,0 +1,74 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.isa }})
+    strategy:
+      fail-fast: false
+      matrix:
+        isa: [AVX2, AVX512]
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: cmd
+    env:
+      _CL_: /arch:${{ matrix.isa }}
+
+    steps:
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: x64
+
+      - name: Set up Windows SDK
+        uses: emmettlu/setup-winsdk@v2
+        with:
+          version: 10.0.19041.0
+
+      - name: Set up MSVC
+        uses: emmettlu/setup-msvc@v2
+        with:
+          version: 143
+
+      - name: Checkout winsparkle
+        uses: actions/checkout@v6
+        with:
+          repository: vslavik/winsparkle
+          ref: refs/tags/v0.8.3
+          path: .
+
+      - name: Fetch deps
+        run: |
+          git submodule update --init --recursive
+
+      - name: Restore dependency packages
+        run: |
+          nuget restore
+
+      - name: Build
+        run: |
+          msbuild WinSparkle.sln ^
+            /p:Platform=x64 ^
+            /p:PlatformToolset=%PlatformToolset% ^
+            /p:VCToolsVersion=%VCToolsVersion% ^
+            /p:VCToolsInstallDir=%VCToolsInstallDir% ^
+            /p:WindowsTargetPlatformVersion=%UCRTVersion% ^
+            /p:WholeProgramOptimization=true ^
+            /p:Optimization=MinSpace ^
+            /p:FunctionLevelLinking=true ^
+            /p:Configuration=Release
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          if-no-files-found: error
+          name: winsparkle-${{ matrix.isa }}
+          path: |
+            x64/Release/*.dll

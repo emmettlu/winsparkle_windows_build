@@ -80,7 +80,15 @@ jobs:
         uses: emmettlu/setup-msvc/verify@v3
         with:
           files: |
-            x64/Release/*.dll
+            x64/Release/WinSparkle.dll
+
+      - name: Verify prebuilt WebView2 loader
+        uses: emmettlu/setup-msvc/verify@v3
+        env:
+          # NuGet copies this Microsoft DLL verbatim, outside the release link.
+          _LINK_: ''
+        with:
+          files: x64/Release/WebView2Loader.dll
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -88,4 +96,5 @@ jobs:
           if-no-files-found: error
           name: ${{ env.PROJECT_BIN }}_${{ runner.os }}-${{ matrix.isa }}
           path: |
-            x64/Release/*.dll
+            x64/Release/WinSparkle.dll
+            x64/Release/WebView2Loader.dll
